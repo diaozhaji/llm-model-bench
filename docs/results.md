@@ -16,8 +16,9 @@
 |---|---|---|---|---|---|---|
 | 2026-12-10 | `primax/deepseek-v4-flash` | 云端网关 `primax-api` | **100%**（Code 11/11 · Agent 3/3 · 准确率 10/10） | **20/20**（用例 30/30，0 错误 / 0 截断） | 151.2 tok/s · TTFT 2.05s · prefill 1330 tok/s · 短回复端到端 1.40s | max_tokens 8192 / 600s |
 | 2026-12-10 | `gemma-4-e4b-uncensored-hauhaucs-aggressive`<br>Q4_K_M（7.5B dense） | LM Studio 本地 · MacBook Air M4 24G · ctx 16384 | 86%（Code 8/11 · Agent 3/3 · 准确率 10/10） | 15/20（用例 21/30，0 错误 / 0 截断） | 29.4 tok/s · TTFT 0.40s · prefill 489 tok/s · 短回复端到端 2.32s | max_tokens 8192 / 1800s |
+| 2026-12-10 | `openai/gpt-oss-20b`<br>MXFP4-Q8（MLX，20.9B MoE / 3.6B 激活） | LM Studio 本地 · MacBook Air M4 24G · ctx 8192 | 95%（Code 10/11 · Agent 2/3 · 准确率 10/10） | 15/20（用例 24/30，0 错误 / 0 截断） | 58.6 tok/s · TTFT 2.47s · prefill 239.5 tok/s · 短回复端到端 1.20s | max_tokens 8192 / 1800s |
 
-**结论**：`deepseek-v4-flash` 是全维度满分的天花板参照；`gemma-4-e4b` Q4 在 15/20，失分集中在「严格规格输出」（Java 泛型签名、URL 规范化、正则提取）与两处低级语法错误（Python 里写 `null`、`from typing import dict`），单轮数学与多轮 Agent 全部通过。
+**结论**：`deepseek-v4-flash` 是全维度满分的天花板参照；`gemma-4-e4b` Q4 在 15/20，失分集中在「严格规格输出」（Java 泛型签名、URL 规范化、正则提取）与两处低级语法错误（Python 里写 `null`、`from typing import dict`），单轮数学与多轮 Agent 全部通过；`gpt-oss-20b` 同为 15/20 但速度是 gemma 的 2 倍（58.6 vs 29.4 tok/s），失分在「实现细节漏掉」（不 urljoin、正则返回空、Integer 缓存边界判错、json_schema 漏字段），core 95% 高于 gemma 的 86%。
 
 复现：
 
