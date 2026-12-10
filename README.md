@@ -126,6 +126,7 @@ lm_model_bench.py   # 主评测器：API 层、多语言执行器、core 套件�
 hard_tasks.py       # hard 套件题库：多语言代码题、爬虫题 fixture、长 Agent 场景、难题、难度档
 selftest.py         # 判分器自测：20 题参考答案 + 反向用例（--selftest 调用）
 tools/run_one_hard.py  # 单题复核工具：只跑 H*/J*/P*/N*/H3 中的一题，复用主流程判分
+docs/results.md     # 成绩基线：按题库 hash 归档的历次实测（只可与同 hash 比较）
 ```
 
 > AI生成
