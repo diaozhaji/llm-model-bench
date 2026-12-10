@@ -15,8 +15,9 @@
 | 评测日 | 模型 | 端点 / 硬件 | core | hard | 速度 | 预算 / 超时 |
 |---|---|---|---|---|---|---|
 | 2026-12-10 | `primax/deepseek-v4-flash` | 云端网关 `primax-api` | **100%**（Code 11/11 · Agent 3/3 · 准确率 10/10） | **20/20**（用例 30/30，0 错误 / 0 截断） | 151.2 tok/s · TTFT 2.05s · prefill 1330 tok/s · 短回复端到端 1.40s | max_tokens 8192 / 600s |
+| 2026-12-10 | `gemma-4-e4b-uncensored-hauhaucs-aggressive`<br>Q4_K_M（7.5B dense） | LM Studio 本地 · MacBook Air M4 24G · ctx 16384 | 86%（Code 8/11 · Agent 3/3 · 准确率 10/10） | 15/20（用例 21/30，0 错误 / 0 截断） | 29.4 tok/s · TTFT 0.40s · prefill 489 tok/s · 短回复端到端 2.32s | max_tokens 8192 / 1800s |
 
-**结论**：这是新题库的第一条基线，全部维度满分，可直接作为「天花板参照」。
+**结论**：`deepseek-v4-flash` 是全维度满分的天花板参照；`gemma-4-e4b` Q4 在 15/20，失分集中在「严格规格输出」（Java 泛型签名、URL 规范化、正则提取）与两处低级语法错误（Python 里写 `null`、`from typing import dict`），单轮数学与多轮 Agent 全部通过。
 
 复现：
 
