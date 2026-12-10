@@ -644,6 +644,7 @@ def bench_code(args):
             got = re.sub(r"\s+", " ", raw)
             want = re.sub(r"\s+", " ", task["exact"])
             item["ok"] = want in got
+            item["exact"] = task["exact"]
             item["got"] = got[:120]
         else:
             # 逐块验证取最优（兼容思维链模型：草稿块也算，取通过数最高的）
