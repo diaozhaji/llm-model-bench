@@ -70,7 +70,7 @@ python3 lm_model_bench.py --base-url https://gw.example.com/v1 \
 |---|---|
 | `--model` | 模型 ID（必填） |
 | `--suite` | `core`（默认，21 项）/ `hard`（区分度 20 项）/ `all` |
-| `--base-url` | OpenAI 兼容端点，默认 `http://localhost:1234`；以 `/v1` 结尾自动拼接 `/chat/completions`，也支持直接传完整 `/chat/completions` 地址 |
+| `--base-url` | OpenAI 兼容端点，默认 `http://localhost:1234`；以 `/v1` 结尾自动拼接 `/chat/completions`，也支持直接传完整 `/chat/completions` 地址（见下方网关坑） |
 | `--max-tokens-override` | 覆盖能力题的 max_tokens 预算（推理模型建议 4096-8192） |
 | `--skip` | 逗号分隔跳过某维度：`speed,code,agent,qa` |
 | `--selftest` | 只跑判分器自测：用参考答案验证 20 道题的判分器是否 100% 通过（不需要 API） |
@@ -81,6 +81,19 @@ python3 lm_model_bench.py --base-url https://gw.example.com/v1 \
 | `--quant` / `--ctx` / `--machine` | 报告展示用的环境描述字段 |
 
 输出：`<out>/result.json`（原始成绩）+ `<out>/report.md`（Markdown 报告，含逐项明细）。
+
+### 网关 base_url 的坑（会 404）
+
+脚本的拼接口径是：base 以 `/v1` 结尾 → 拼 `/chat/completions`；否则拼 `/v1/chat/completions`。所以当网关的路径**不是 `/v1` 结尾**时，自动拼接会造出一个不存在的地址：
+
+| 网关给的 base_url | 脚本拼出来 | 结果 |
+|---|---|---|
+| `http://localhost:1234` | `…/v1/chat/completions` | ✅ |
+| `https://gw.example.com/v1` | `…/v1/chat/completions` | ✅ |
+| `https://primax-api.jiquer.com/Api/v1/OpenAi` | `…/OpenAi/v1/chat/completions` | ❌ 404 |
+| `https://primax-api.jiquer.com/Api/v1/OpenAi/chat/completions` | 原样使用 | ✅ |
+
+判断方法：先 `curl` 打一次 `/chat/completions` 看是不是 200，**404 就把完整地址传进 `--base-url`**（脚本见到 `/chat/completions` 结尾不再拼接）。
 
 ## 推理模型实测经验（写在前面的坑）
 
@@ -112,6 +125,7 @@ python3 lm_model_bench.py --base-url https://gw.example.com/v1 \
 lm_model_bench.py   # 主评测器：API 层、多语言执行器、core 套件、报告生成
 hard_tasks.py       # hard 套件题库：多语言代码题、爬虫题 fixture、长 Agent 场景、难题、难度档
 selftest.py         # 判分器自测：20 题参考答案 + 反向用例（--selftest 调用）
+tools/run_one_hard.py  # 单题复核工具：只跑 H*/J*/P*/N*/H3 中的一题，复用主流程判分
 ```
 
 > AI生成

@@ -89,6 +89,7 @@ NGINX_LOG = '''83.4.11.2 - - [17/Nov/2026:10:23:45 +0800] "GET /search?q=%E6%89%
 83.4.11.2 - - [17/Nov/2026:10:25:12 +0800] "POST /api/cart HTTP/1.1" 405 512 "-" "python-requests/2.31"
 10.0.0.5 - - [17/Nov/2026:10:25:44 +0800] "GET /item/2048?q=%E5%86%B7%E5%86%BB HTTP/1.1" 200 2048 "-" "Mozilla/5.0"
 2001:db8::1 - - [17/Nov/2026:10:26:10 +0800] "GET /admin/x?a=1 HTTP/1.1" 500 128 "-" "curl/8.4"
+172.31.100.7 - - [17/Nov/2026:10:26:31 +0800] "GET /health HTTP/1.1" 204 0 "-" "kube-probe/1.28"
 this line is broken and has no quoted request'''
 
 H2_EXPECTED = [
@@ -97,6 +98,7 @@ H2_EXPECTED = [
     {"path": "/search", "query": "q=键盘", "status": 200},
     {"path": "/item/2048", "query": "q=冷冻", "status": 200},
     {"path": "/admin/x", "query": "a=1", "status": 500},
+    {"path": "/health", "query": None, "status": 204},
 ]
 
 LINKS_HTML = '''<html><body>
@@ -276,15 +278,17 @@ HARD_SCRAPE_TASKS = [
         ],
     },
     {
+        # H2 题面/数据口径（H2-1/H2-2）见 docs/H2-H3-完善方案.md
         "id": "H2", "lang": "python", "name": "爬虫: 日志行 URL 提取与解码",
         "prompt": (
             "请用 Python 标准库（re + urllib.parse，禁用第三方库）实现函数 "
             "extract_requests(log_text: str) -> list：逐行解析类 nginx 访问日志，"
             "只取 GET 请求行，返回字典列表，每项 {'path': str, 'query': str 或 None, 'status': int}："
             "path 为去 query 的 URL 路径；query 为 URL-decode 后的完整查询串原样保留参数名与等号"
-            "（如 %%E6%%89%%8B%%E6%%9C%%BA 解码为 手机；from=list&page=2 保持原样；无 query 为 None）；"
-            "status 取请求行之后第一个三位数字（不看 POST 行、不看续行）；"
-            "无法匹配的行走直接跳过。\n日志：\n```\n%s```\n"
+            "（用 urllib.parse.unquote，不解 +；如 %%E6%%89%%8B%%E6%%9C%%BA 解码为 手机；"
+            "from=list&page=2 保持原样；无 query 为 None）；"
+            "status 取引号内请求行之后第一个三位数字（不看 POST 行、不看续行）；"
+            "行分隔符可能是 \n 或 \r\n，行尾空白需忽略；无法匹配的行走直接跳过。\n日志：\n```\n%s```\n"
             "只输出一个 ```python 代码块，不要解释。" % NGINX_LOG
         ),
         "cases": [
@@ -292,13 +296,17 @@ HARD_SCRAPE_TASKS = [
         ],
     },
     {
+        # H4 题面口径：先按原始 href 判纯 fragment，再 urljoin；详见 docs/H4-修改方案.md
         "id": "H4", "lang": "python", "name": "爬虫: 链接发现与 URL 规范化",
         "prompt": (
             "请用 Python 标准库（html.parser 或 re + urllib.parse，禁用第三方库）实现函数 "
             "collect_links(html: str, base: str) -> list：提取页面全部 <a href> 并规范化："
-            "(1) 相对路径用 base urljoin 成绝对 URL；(2) 去掉 fragment(#...)；"
-            "(3) 丢弃非 http(s) 链接（如 mailto:）与纯 fragment 链接（#top）；"
-            "(4) 去重（保持首次出现顺序）；(5) 只保留与 base 同一 host 的链接。"
+            "(1) 先按原始 href 丢弃纯 fragment 链接（href 以 # 开头，如 #top）；"
+            "(2) 相对路径用 base urljoin 成绝对 URL；"
+            "(3) 只去掉 URL 中的 fragment(#...)，路径与 query 原样保留；"
+            "(4) 丢弃非 http(s) 链接（如 mailto:）；"
+            "(5) 去重（保持首次出现顺序）；"
+            "(6) 只保留与 base 同一 host（比较 urlparse(base).netloc，含端口）的链接。"
             "返回 URL 字符串列表。\n页面 HTML：\n```html\n%s```\n"
             "base 为 https://example.com/\n"
             "只输出一个 ```python 代码块，不要解释。" % LINKS_HTML
@@ -768,18 +776,24 @@ HARD_QA_TASKS = [
 PAGED_DATA = [
     {"page": 1, "items": [{"id": 101, "name": "a", "val": 1.0}, {"id": 102, "name": "b", "val": 2.5}],
      "next": "/api/items?page=2"},
-    {"page": 2, "items": [{"id": 103, "name": "c", "val": None}, {"id": 101, "name": "dup", "val": 1.0}],
+    {"page": 2, "items": [{"id": 103, "name": "c", "val": None}, {"id": 101, "name": "dup", "val": 1.0},
+                          {"id": 105, "name": "", "val": 9.0}],
      "next": "/api/items?page=3"},
     {"page": 3, "items": [{"id": 104, "name": "d", "val": 4.0}],
      "next": None},
 ]
 
 H3_PROMPT = (
+    # H3 题面口径（H3-1/H3-3）见 docs/H2-H3-完善方案.md：base_url 是根地址、第一页规则、
+    # 清洗顺序写死；不再用 {base} 占位符，run_h3 直接使用本字符串
     "请用 Python 标准库（urllib.request + json，禁用第三方库）实现函数 crawl_all(base_url: str) -> list：\n"
-    "从 {base}/api/items?page=1 开始分页爬取 JSON 数据（每页形如 "
-    "{{'page': int, 'items': [{{'id': int, 'name': str, 'val': float 或 null}}], 'next': '下一页路径' 或 null}}），\n"
-    "跟随 next 直到为 null，聚合全部 items 为一个列表并做清洗：去掉 name 为空字符串的项，"
-    "去掉 id 重复的项（保留首次出现的）。返回清洗后的按 id 升序的字典列表。\n"
+    "base_url 是站点根地址，形如 http://127.0.0.1:53124（不含路径、不含结尾斜杠）；"
+    "第一页地址为 base_url + '/api/items?page=1'。\n"
+    "每页返回 JSON，形如 {'page': int, 'items': [{'id': int, 'name': str, 'val': float 或 null}], "
+    "'next': '下一页路径' 或 null}。\n"
+    "从第一页开始，跟随 next（next 是相对路径，需基于当前 URL 解析）直到为 null，聚合全部 items 并清洗："
+    "先按出现顺序丢弃 name 为空字符串的项，再按 id 去重（保留首次出现的），"
+    "返回按 id 升序排列的字典列表。\n"
     "只输出一个 ```python 代码块，不要解释。"
 )
 
@@ -826,7 +840,16 @@ def run_h3(api_chat, args, prompt):
     th.start()
     try:
         base = "http://127.0.0.1:%d" % port
-        prompt_full = prompt.format(base=base)
+        # H3-1: 题面已把 base_url 口径写死，不再用 {base} 占位符
+        prompt_full = prompt
+        # H3-4: 启动健康检查——server 没起来不该算模型答错
+        try:
+            with urllib.request.urlopen(base + "/api/items?page=1", timeout=5) as _probe:
+                if _probe.status != 200:
+                    raise RuntimeError("status=%s" % _probe.status)
+        except Exception as _e:
+            return {"id": "H3", "name": "爬虫: 分页爬取编排(真实HTTP)", "ok": False,
+                    "error": "INFRA: mock server 未就绪: %s" % _e}
         r, err = api_chat_silent(api_chat, args, [{"role": "user", "content": prompt_full}],
                                   max_tokens=4000)
         item = {"id": "H3", "name": "爬虫: 分页爬取编排(真实HTTP)", "ok": False}
@@ -870,7 +893,12 @@ def run_h3(api_chat, args, prompt):
                 if best is None:
                     best = last
             except Exception as e:
-                last = dict(item, ok=False, passed=0, total=1, fails=["评测器异常: %s" % e])
+                # H3-4: 硬超时单列，避免被当成"评测器异常"或模型答错
+                if type(e).__name__ == "TimeoutExpired":
+                    fails = ["模型代码执行超过 30s（硬超时）"]
+                else:
+                    fails = ["评测器异常: %s" % e]
+                last = dict(item, ok=False, passed=0, total=1, fails=fails)
         return best or dict(item, ok=False, passed=0, total=1, fails=["未找到代码块"])
     finally:
         srv.shutdown()
